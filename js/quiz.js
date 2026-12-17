@@ -18,7 +18,6 @@
 
   var els = {};
   var allQuestions = [];
-  var subCategoryNames = {}; // subCategoryKey -> subCategoryName (data/concepts.json에서 로드)
   var session = {
     mode: "category",
     questions: [],
@@ -72,54 +71,34 @@
     els.quizFilterBanner = document.getElementById("quizFilterBanner");
   }
 
+  function loadJson(file) {
+    return fetch("data/" + file).then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    });
+  }
+
   function loadQuestions() {
-    Promise.all([
-      fetch("data/questions.json").then(function (res) {
-        if (!res.ok) {
-          throw new Error("HTTP " + res.status);
-        }
-        return res.json();
-      }),
-      fetch("data/concepts.json")
-        .then(function (res) {
-          if (!res.ok) {
-            throw new Error("HTTP " + res.status);
-          }
-          return res.json();
-        })
-        .catch(function (err) {
-          // concepts.json 로드 실패는 중과목 이름 표시만 못 할 뿐 치명적이지 않으므로
-          // 전체 로드를 실패시키지 않는다.
-          // eslint-disable-next-line no-console
-          console.error("[quiz] failed to load concepts.json", err);
-          return null;
-        })
-    ])
+    var sub = getUrlParam("sub");
+    var questions = loadJson("questions.json");
+    var labels = sub ? loadJson("quiz-labels.json").catch(function (err) {
+      console.error("[quiz] failed to load quiz-labels.json", err);
+      return null;
+    }) : null;
+    Promise.all([questions, labels])
       .then(function (results) {
-        var questionsData = results[0];
-        var conceptsData = results[1];
-
-        allQuestions = (questionsData && questionsData.questions) || [];
-        buildSubCategoryNames(conceptsData);
+        allQuestions = (results[0] && results[0].questions) || [];
         els.startQuizBtn.disabled = false;
-
-        handleSubCategoryParam();
+        var names = results[1];
+        if (names && typeof names === "object" &&
+            Object.prototype.hasOwnProperty.call(names, sub) && typeof names[sub] === "string") {
+          startFilteredQuiz(sub, names[sub]);
+        }
       })
       .catch(function (err) {
         showSetupError("문제 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.");
-        // eslint-disable-next-line no-console
         console.error("[quiz] failed to load questions.json", err);
       });
-  }
-
-  function buildSubCategoryNames(conceptsData) {
-    subCategoryNames = {};
-    var categories = (conceptsData && conceptsData.categories) || [];
-    categories.forEach(function (cat) {
-      (cat.subCategories || []).forEach(function (sub) {
-        subCategoryNames[sub.subCategoryKey] = sub.subCategoryName;
-      });
-    });
   }
 
   // ---------- 중과목 필터 (quiz.html?sub=<subCategoryKey>) ----------
@@ -132,20 +111,9 @@
     }
   }
 
-  function handleSubCategoryParam() {
-    var sub = getUrlParam("sub");
-    if (!sub) {
-      return;
-    }
-
-    if (!Object.prototype.hasOwnProperty.call(subCategoryNames, sub)) {
-      // 알 수 없는(잘못된) sub 값 -> 무시하고 일반 설정 화면을 그대로 보여준다.
-      return;
-    }
-
-    var subName = subCategoryNames[sub];
+  function startFilteredQuiz(subKey, subName) {
     var pool = allQuestions.filter(function (q) {
-      return q.subCategory === sub;
+      return q.subCategory === subKey;
     });
 
     if (!pool.length) {
@@ -154,17 +122,7 @@
       );
       return;
     }
-
-    startFilteredQuiz(sub, subName);
-  }
-
-  function startFilteredQuiz(subKey, subName) {
-    var pool = allQuestions.filter(function (q) {
-      return q.subCategory === subKey;
-    });
-
-    pool = shuffleArray(pool.slice());
-    pool = pool.map(shuffleQuestionOptions);
+    pool = shuffleArray(pool).map(shuffleQuestionOptions);
 
     hideSetupError();
 
