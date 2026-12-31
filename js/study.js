@@ -65,7 +65,9 @@
   }
 
   function categoryColorVar(categoryKey) {
-    return CATEGORY_COLOR_VAR[categoryKey] || "--accent";
+    return Object.prototype.hasOwnProperty.call(CATEGORY_COLOR_VAR, categoryKey)
+      ? CATEGORY_COLOR_VAR[categoryKey]
+      : "--accent";
   }
 
   function conceptId(categoryKey, subIndex, conceptIndex) {
@@ -144,7 +146,7 @@
               .map(function (concept, conceptIndex) {
                 var id = conceptId(categoryKey, subIndex, conceptIndex);
                 return (
-                  '<li><a class="toc-concept-link" href="#' + id + '" data-concept-id="' + id + '">' +
+                  '<li><a class="toc-concept-link" href="#' + escapeHtml(id) + '" data-concept-id="' + escapeHtml(id) + '">' +
                   escapeHtml(concept.title || "") +
                   "</a></li>"
                 );
@@ -154,7 +156,7 @@
             return (
               '<li class="study-toc-subitem" data-subcategory-key="' + escapeHtml(subCategoryKey) + '">' +
               '<div class="toc-sub-row">' +
-              '<a class="toc-sublink" href="' + firstHref + '" data-subcategory-key="' + escapeHtml(subCategoryKey) + '">' +
+              '<a class="toc-sublink" href="' + escapeHtml(firstHref) + '" data-subcategory-key="' + escapeHtml(subCategoryKey) + '">' +
               escapeHtml(subCategory.subCategoryName || "") +
               "</a>" +
               '<button type="button" class="toc-caret" data-subcategory-key="' + escapeHtml(subCategoryKey) + '" aria-expanded="false" aria-label="' + escapeHtml(subCategory.subCategoryName || "") + ' 개념 목록 펼치기">' +
@@ -280,7 +282,7 @@
       : "";
 
     return (
-      '<article class="concept" id="' + entry.id + '" style="--cat-color: var(' + entry.colorVar + ')">' +
+      '<article class="concept" id="' + escapeHtml(entry.id) + '" style="--cat-color: var(' + entry.colorVar + ')">' +
       '<p class="reader-breadcrumb">' +
       escapeHtml(entry.categoryName) +
       ' <span class="reader-breadcrumb-sep" aria-hidden="true">·</span> ' +
